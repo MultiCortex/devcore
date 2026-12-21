@@ -8,6 +8,11 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
+# Runs pull-request code (oxlint, ast-grep, the TypeScript compiler over every package), so the job
+# gets read-only contents instead of the repository default token: nothing here writes to the repo.
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ case(github.ref == 'refs/heads/dev', format('{0}-{1}', github.workflow, github.run_id), format('{0}-{1}', github.workflow, github.event.pull_request.number || github.ref)) }}
   cancel-in-progress: true
