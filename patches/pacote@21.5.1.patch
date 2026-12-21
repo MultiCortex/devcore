@@ -1,8 +1,71 @@
-diff --git a/node_modules/pacote/.bun-tag-eb0e1d32c8fdffa0 b/.bun-tag-eb0e1d32c8fdffa0
+diff --git a/.bun-tag-eb0e1d32c8fdffa0 b/.bun-tag-eb0e1d32c8fdffa0
 new file mode 100644
-index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+index 0000000..e69de29
+diff --git a/lib/dir.js b/lib/dir.js
+index 04846eb..be573a2 100644
+--- a/lib/dir.js
++++ b/lib/dir.js
+@@ -1,4 +1,5 @@
+ const { resolve } = require('node:path')
++const { Readable } = require('node:stream')
+ const packlist = require('npm-packlist')
+ const runScript = require('@npmcli/run-script')
+ const tar = require('tar')
+@@ -78,8 +79,7 @@ class DirFetcher extends Fetcher {
+         }
+         return packlist(this.tree, { path: this.resolved, prefix, workspaces })
+       })
+-      .then(files => tar.c(tarCreateOptions(this.package), files)
+-        .on('error', er => stream.emit('error', er)).pipe(stream))
++      .then(files => Readable.fromWeb(tar.c(tarCreateOptions(this.package), files)).pipe(stream))
+       .catch(er => stream.emit('error', er))
+     return stream
+   }
+diff --git a/lib/fetcher.js b/lib/fetcher.js
+index 8324f46..862ed1a 100644
+--- a/lib/fetcher.js
++++ b/lib/fetcher.js
+@@ -382,27 +382,20 @@ class FetcherBase {
+   }
+ 
+   #extract (dest, tarball) {
+-    const extractor = tar.x(this.#tarxOptions({ cwd: dest }))
+-    const p = new Promise((resolve, reject) => {
+-      extractor.on('end', () => {
+-        resolve({
+-          resolved: this.resolved,
+-          integrity: this.integrity && String(this.integrity),
+-          from: this.from,
+-        })
+-      })
+-
+-      extractor.on('error', er => {
++    // tar v8 consumes the archive as an async iterable and resolves when the
++    // whole archive is unpacked, instead of returning a writable stream
++    return tar
++      .extract({ ...this.#tarxOptions({ cwd: dest }), input: tarball })
++      .then(() => ({
++        resolved: this.resolved,
++        integrity: this.integrity && String(this.integrity),
++        from: this.from,
++      }))
++      .catch(er => {
+         log.warn('tar', er.message)
+         log.silly('tar', er)
+-        reject(er)
++        throw er
+       })
+-
+-      tarball.on('error', er => reject(er))
+-    })
+-
+-    tarball.pipe(extractor)
+-    return p
+   }
+ 
+   // always ensure that entries are at least as permissive as our configured
 diff --git a/lib/git.js b/lib/git.js
-index 8faf125c6e5e572e980cfc8aaf4e6c9a21d740cf..b1ae3c8cdfa9cbdbd7573be7fa74197d158e6bcb 100644
+index 8faf125..b1ae3c8 100644
 --- a/lib/git.js
 +++ b/lib/git.js
 @@ -247,15 +247,20 @@ class GitFetcher extends Fetcher {
@@ -30,7 +93,7 @@ index 8faf125c6e5e572e980cfc8aaf4e6c9a21d740cf..b1ae3c8cdfa9cbdbd7573be7fa74197d
            } else {
              throw er
 diff --git a/lib/util/add-git-sha.js b/lib/util/add-git-sha.js
-index 8518bff9e202a61cd4451d184b74015b43f24ad0..f46620d77c8ee336c20c1c93916307ec3be6e183 100644
+index 8518bff..f46620d 100644
 --- a/lib/util/add-git-sha.js
 +++ b/lib/util/add-git-sha.js
 @@ -1,17 +1,20 @@
@@ -56,3 +119,16 @@ index 8518bff9e202a61cd4451d184b74015b43f24ad0..f46620d77c8ee336c20c1c93916307ec
    }
  }
  
+diff --git a/package.json b/package.json
+index ee9bea5..208b4cc 100644
+--- a/package.json
++++ b/package.json
+@@ -62,7 +62,7 @@
+     "proc-log": "^6.0.0",
+     "sigstore": "^4.0.0",
+     "ssri": "^13.0.0",
+-    "tar": "^7.4.3"
++    "tar": "^8.0.2"
+   },
+   "engines": {
+     "node": "^20.17.0 || >=22.9.0"
