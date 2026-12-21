@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/package.json",
   "name": "@opencode/update",
-  "version": "2.6.6",
+  "version": "2.6.4",
   "private": true,
   "type": "module",
   "scripts": {
@@ -23,6 +23,6 @@
     "@types/bun": "catalog:",
     "@types/semver": "catalog:",
     "@typescript/native": "catalog:",
-    "wrangler": "4.110.0"
+    "wrangler": "4.175.0"
   }
 }
